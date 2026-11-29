@@ -2,6 +2,9 @@ const listElement = document.querySelector("#incident-list");
 const listStatusElement = document.querySelector("#list-status");
 const detailsElement = document.querySelector("#incident-details");
 const filterForm = document.querySelector("#filter-form");
+const summaryButton = document.querySelector("#severity-summary-button");
+const summaryStatusElement = document.querySelector("#severity-summary-status");
+const summaryListElement = document.querySelector("#severity-summary-list");
 
 async function apiFetch(path, options = {}) {
   const response = await fetch(path, {
@@ -102,6 +105,24 @@ async function loadIncidentDetails(id) {
     detailsElement.textContent = `Помилка: ${error.message}`;
   }
 }
+
+async function loadSeveritySummary() {
+  summaryStatusElement.textContent = "Завантаження…";
+  summaryListElement.replaceChildren();
+
+  try {
+    const summary = await apiFetch("/api/incidents/severity-summary");
+    summaryListElement.replaceChildren();
+    for (const entry of summary) {
+      summaryListElement.append(createTextElement("li", `${entry.severity}: ${entry.count}`));
+    }
+    summaryStatusElement.textContent = summary.length === 0 ? "Інцидентів немає." : "";
+  } catch (error) {
+    summaryStatusElement.textContent = `Помилка: ${error.message}`;
+  }
+}
+
+summaryButton.addEventListener("click", loadSeveritySummary);
 
 filterForm.addEventListener("submit", (event) => {
   event.preventDefault();
