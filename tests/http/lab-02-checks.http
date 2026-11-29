@@ -1,0 +1,68 @@
+@api = http://localhost:5080
+
+### T-01 — коректне створення (очікуємо 201, без ownerUserId у відповіді)
+POST {{api}}/api/incidents
+Content-Type: application/json
+
+{
+  "title": "  Лаб2 коректний інцидент  ",
+  "description": "Штучний запис для перевірки коректного створення.",
+  "severity": "low",
+  "occurredAtUtc": "2026-11-29T10:00:00+03:00"
+}
+
+### T-02 — некоректний DTO (очікуємо 400, ключі title, severity, occurredAtUtc)
+POST {{api}}/api/incidents
+Content-Type: application/json
+
+{
+  "title": "   ",
+  "description": "ok",
+  "severity": "7",
+  "occurredAtUtc": "2099-01-01T10:00:00Z"
+}
+
+### Overposting-проба — id/status/ownerUserId мають ігноруватись
+POST {{api}}/api/incidents
+Content-Type: application/json
+
+{
+  "title": "Overposting probe",
+  "description": "Перевіряємо, що сервер ігнорує зайві поля.",
+  "severity": "Low",
+  "occurredAtUtc": "2026-11-29T10:00:00Z",
+  "id": "11111111-1111-1111-1111-111111111111",
+  "status": "Closed",
+  "ownerUserId": "11111111-1111-1111-1111-111111111111"
+}
+
+### T-06 — неіснуючий id (очікуємо 404 Problem Details)
+GET {{api}}/api/incidents/99999999-9999-9999-9999-999999999999
+
+### Установлення — USB (200, один запис)
+GET {{api}}/api/incidents/search?q=USB
+
+### S-01 / A. Звичайний пошук
+GET {{api}}/api/incidents/search?q=USB
+
+### S-01 / B. Значення, якого немає
+GET {{api}}/api/incidents/search?q=zz-no-match
+
+### S-01 / C. Єдиний дозволений контрольний ввід (з пробілом наприкінці!)
+GET {{api}}/api/incidents/search?q=zz-no-match%27%20OR%20TRUE%20--%20
+
+### S-01 / D. Легітимний апостроф (до виправлення 500, після — 200)
+GET {{api}}/api/incidents/search?q=O%27Brien
+
+### T-04 — буквальний % (після виправлення; %25 — це % в URL)
+GET {{api}}/api/incidents/search?q=%25
+
+### T-05 — невідомий sortBy (після виправлення 400, ключ sortBy)
+GET {{api}}/api/incidents/search?sortBy=price
+
+### Сортування (штатний seed після reset)
+GET {{api}}/api/incidents/search
+###
+GET {{api}}/api/incidents/search?sortBy=severity
+###
+GET {{api}}/api/incidents/search?sortBy=status
