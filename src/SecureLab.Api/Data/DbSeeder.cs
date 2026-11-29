@@ -89,9 +89,23 @@ public static class DbSeeder
             CreatedAtUtc = new DateTimeOffset(2026, 8, 3, 8, 0, 0, TimeSpan.Zero),
             UpdatedAtUtc = new DateTimeOffset(2026, 8, 3, 8, 0, 0, TimeSpan.Zero)
         };
+        // Завдання на захист: четвертий інцидент для письмового моделювання seed (власник – уже оголошений bob).
+        var defenseTaskIncident = new Incident
+        {
+            Id = Guid.Parse("20000000-0000-0000-0000-000000000004"),
+            Owner = bob,
+            Title = "Навчальна перевірка",
+            Description = "Штучний запис захисту",
+            Severity = IncidentSeverity.Critical,
+            Status = IncidentStatus.New,
+            OccurredAtUtc = new DateTimeOffset(2026, 8, 3, 7, 45, 0, TimeSpan.Zero),
+            CreatedAtUtc = new DateTimeOffset(2026, 8, 3, 8, 0, 0, TimeSpan.Zero),
+            UpdatedAtUtc = new DateTimeOffset(2026, 8, 3, 8, 0, 0, TimeSpan.Zero)
+        };
 
         dbContext.Users.AddRange(alice, bob, morgan, admin);
-        dbContext.Incidents.AddRange(aliceIncident, bobIncident, safeTextIncident);
+        // Завдання на захист: defenseTaskIncident включено до AddRange разом зі старими інцидентами.
+        dbContext.Incidents.AddRange(aliceIncident, bobIncident, safeTextIncident, defenseTaskIncident);
         dbContext.IncidentComments.AddRange(
             new IncidentComment
             {
