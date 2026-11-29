@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using SecureLab.Api.Data;
 using SecureLab.Api.Data.Entities;
 
@@ -37,20 +39,29 @@ public static class Lab03Identity
     {
         app.MapPost("/api/auth/register", async (RegistrationInput input, UserManager<ApplicationUser> users) =>
         {
-            // ЛР 03: завершіть DTO validation та перевірки довірчої межі.
-            if (string.IsNullOrWhiteSpace(input.UserName) || string.IsNullOrWhiteSpace(input.Email)
-                || string.IsNullOrWhiteSpace(input.DisplayName) || string.IsNullOrEmpty(input.Password))
-                return Results.BadRequest();
+            var userName = input.UserName?.Trim();
+            var email = input.Email?.Trim();
+            var displayName = input.DisplayName?.Trim();
+            if (string.IsNullOrEmpty(userName) || userName.Length > 256
+                || string.IsNullOrEmpty(email) || email.Length > 256 || !email.Contains('@')
+                || string.IsNullOrEmpty(displayName) || displayName.Length > 120
+                || string.IsNullOrEmpty(input.Password) || input.Password.Length > 128)
+                return Results.BadRequest(new RegistrationFailure("Registration failed"));
             var user = new ApplicationUser
             {
-                Id = Guid.NewGuid(), UserName = input.UserName.Trim(), Email = input.Email.Trim(),
-                DisplayName = input.DisplayName.Trim()
+                Id = Guid.NewGuid(), UserName = userName, Email = email, DisplayName = displayName
             };
             var result = await users.CreateAsync(user, input.Password);
-            if (!result.Succeeded) return Results.BadRequest(new { message = "Registration failed" });
+            if (!result.Succeeded)
+            {
+                var duplicate = result.Errors.Any(error =>
+                    error.Code is "DuplicateUserName" or "DuplicateEmail");
+                var failure = new RegistrationFailure("Registration failed");
+                return duplicate ? Results.Conflict(failure) : Results.BadRequest(failure);
+            }
             var role = await users.AddToRoleAsync(user, DbSeeder.ReporterRole);
             if (!role.Succeeded) throw new InvalidOperationException("Default role assignment failed.");
-            return Results.Created("/api/me", new { user.Id, user.UserName, user.DisplayName });
+            return Results.Created("/api/me", new RegistrationResponse(user.Id, user.UserName!, user.DisplayName));
         });
         app.MapPost("/api/auth/login", async (LoginInput input, SignInManager<ApplicationUser> signIn) =>
         {
@@ -59,19 +70,26 @@ public static class Lab03Identity
             var result = await signIn.PasswordSignInAsync(input.UserName, input.Password, false, false);
             return result.Succeeded ? Results.NoContent() : Results.Unauthorized();
         });
-        app.MapPost("/api/auth/logout", () => Results.StatusCode(StatusCodes.Status501NotImplemented));
-        // Навмисно хибна навчальна довіра: ЛР 03 замінює заявлений id на verified principal.
+        app.MapPost("/api/auth/logout", async (SignInManager<ApplicationUser> signIn) =>
+        {
+            await signIn.SignOutAsync();
+            return Results.NoContent();
+        });
         app.MapGet("/api/me", async (HttpContext context, SecureLabDbContext db) =>
         {
-            if (!Guid.TryParse(context.Request.Headers["X-Demo-UserId"], out var claimedId))
-                return Results.StatusCode(StatusCodes.Status501NotImplemented);
-            var user = await db.Users.FindAsync(claimedId);
-            return user is null ? Results.NotFound() : Results.Ok(new { user.Id, user.UserName, user.DisplayName });
-        });
-        // Приклад лише mechanics: не повертає identity і не реалізує оцінювану operation.
+            if (!Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+                return Results.Unauthorized();
+            var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(item => item.Id == userId);
+            return user is null
+                ? Results.Unauthorized()
+                : Results.Ok(new ProfileResponse(user.Id, user.UserName!, user.DisplayName));
+        }).RequireAuthorization();
         app.MapGet("/api/auth/session-check", () => Results.NoContent()).RequireAuthorization();
     }
 }
 
 public sealed record RegistrationInput(string? UserName, string? Email, string? DisplayName, string? Password);
 public sealed record LoginInput(string? UserName, string? Password);
+public sealed record RegistrationResponse(Guid Id, string UserName, string DisplayName);
+public sealed record RegistrationFailure(string Message);
+public sealed record ProfileResponse(Guid Id, string UserName, string DisplayName);
