@@ -25,6 +25,11 @@ Accept: application/json
 GET {{host}}/api/incidents?status=Unknown
 Accept: application/json
 
-### Lab 1 extension point: expected 501 before student implementation
+### T-06 Severity summary: expected 200, Content-Type application/json; charset=utf-8
+# Контракт: JSON-масив об'єктів з полями severity (string) і count (number).
+# Відновлений seed: Low = 1, Medium = 1, High = 1; Critical відсутній.
+# Нульові групи: повертаються лише наявні в даних severity.
+# Порядок: за enum від Low до Critical; сортування після ToListAsync,
+# бо severity в БД зберігається як текст.
 GET {{host}}/api/incidents/severity-summary
 Accept: application/json
