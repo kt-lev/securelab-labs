@@ -1,0 +1,50 @@
+@host = http://localhost:5080
+@aliceId = 20000000-0000-0000-0000-000000000001
+@bobId = 20000000-0000-0000-0000-000000000002
+@unknownId = 20000000-0000-0000-0000-0000000000ff
+
+### A-01 Anonymous details request (before any login)
+GET {{host}}/api/incidents/{{bobId}}
+Accept: application/json
+
+### Alice login; password comes only from process environment
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "userName": "alice", "password": "{{$processEnv SeedUsers__Password}}" }
+
+### A-02 Own details
+GET {{host}}/api/incidents/{{aliceId}}
+Accept: application/json
+
+### A-03 Foreign details with the same Alice cookie (only id changed)
+GET {{host}}/api/incidents/{{bobId}}
+Accept: application/json
+
+### A-10 Unknown id with the same Alice cookie
+GET {{host}}/api/incidents/{{unknownId}}
+Accept: application/json
+
+### Bob login changes current identity
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "userName": "bob", "password": "{{$processEnv SeedUsers__Password}}" }
+
+### Bob own details
+GET {{host}}/api/incidents/{{bobId}}
+Accept: application/json
+
+### Bob to Alice details (reverse direction)
+GET {{host}}/api/incidents/{{aliceId}}
+Accept: application/json
+
+### Morgan login; Analyst
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "userName": "morgan", "password": "{{$processEnv SeedUsers__Password}}" }
+
+### A-03R Permitted Analyst read of Alice incident
+GET {{host}}/api/incidents/{{aliceId}}
+Accept: application/json
