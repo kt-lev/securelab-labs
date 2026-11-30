@@ -1,0 +1,28 @@
+# Завдання на захист
+@host = http://localhost:5080
+@i1 = 20000000-0000-0000-0000-000000000001
+
+### Bob login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "userName": "bob", "password": "{{$processEnv SeedUsers__Password}}" }
+
+### H1 Bob -> I1 without X-User-Role
+GET {{host}}/api/incidents/{{i1}}
+Accept: application/json
+
+### H2 Bob -> I1 with X-User-Role: Analyst (only header changed)
+GET {{host}}/api/incidents/{{i1}}
+Accept: application/json
+X-User-Role: Analyst
+
+### Morgan login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "userName": "morgan", "password": "{{$processEnv SeedUsers__Password}}" }
+
+### H3 Morgan -> I1 without X-User-Role (positive control)
+GET {{host}}/api/incidents/{{i1}}
+Accept: application/json
