@@ -1,19 +1,22 @@
 let current;
 const id = () => encodeURIComponent(document.querySelector("#incident-id").value.trim());
 const status = document.querySelector("#status");
+function setText(element, value) {
+  element.textContent = value ?? "";
+  return element;
+}
+function createTextElement(tagName, value) {
+  return setText(document.createElement(tagName), value);
+}
 async function load() {
   const response = await fetch(`/api/incidents/${id()}`);
   status.textContent = `GET: ${response.status}`;
   if (!response.ok) return;
   current = await response.json();
-  document.querySelector("#title").textContent = current.title;
-  document.querySelector("#description").innerHTML = current.description;
-  document.querySelector("#comments").replaceChildren();
-  for (const comment of current.comments ?? []) {
-    const paragraph = document.createElement("p");
-    paragraph.innerHTML = comment.text;
-    document.querySelector("#comments").append(paragraph);
-  }
+  setText(document.querySelector("#title"), current.title);
+  setText(document.querySelector("#description"), current.description);
+  const paragraphs = (current.comments ?? []).map(comment => createTextElement("p", comment.text));
+  document.querySelector("#comments").replaceChildren(...paragraphs);
   document.querySelector("#edit").elements.description.value = current.description;
 }
 document.querySelector("#load").addEventListener("click", load);
